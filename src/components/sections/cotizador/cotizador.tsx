@@ -59,6 +59,8 @@ const UBICACIONES = [
 ];
 
 const CANTIDADES = [1, 2, 3, 4, 5, 6, 7, 8];
+// Más de 8 se escribe a mano. Las cableadas llevan un grabador de 8 canales cada 8 cámaras.
+const MAX_CAMARAS = 32;
 const DISTANCIAS = [10, 20, 30, 50];
 const DISTANCIAS_WIFI = [5, 10, 20, 30];
 
@@ -99,11 +101,14 @@ function calcularBase(tipo: Tipo, cantidad: number, metros: number): Linea[] {
       { concepto: "Configuración de las cámaras, la app y tu cuenta", monto: cantidad * p.instalacionWifi * CONFIGURACION, bonificado: true },
     ];
   }
+  const grabadores = cantidad <= 8 ? 1 : Math.ceil(cantidad / 8);
   const grabador = cantidad <= 4 ? p.dvr4 : p.dvr8;
   const disco = cantidad <= 4 ? p.ssd512 : p.ssd1tb;
   return [
     { concepto: `${cantidad} cámara${cantidad > 1 ? "s" : ""} HD`, monto: cantidad * p.camaraCableada },
-    { concepto: `Grabador de ${cantidad <= 4 ? 4 : 8} canales con disco SSD de ${cantidad <= 4 ? "512 GB" : "1 TB"}`, monto: grabador + disco },
+    grabadores === 1
+      ? { concepto: `Grabador de ${cantidad <= 4 ? 4 : 8} canales con disco SSD de ${cantidad <= 4 ? "512 GB" : "1 TB"}`, monto: grabador + disco }
+      : { concepto: `${grabadores} grabadores de 8 canales con disco SSD de 1 TB cada uno`, monto: grabadores * (grabador + disco) },
     { concepto: `Cable y materiales (~${metros} m por cámara)`, monto: cantidad * (metros * p.cableMetro + p.materialesPorCamara) },
     { concepto: "Instalación", monto: cantidad * p.instalacionCableada },
     { concepto: "Configuración del grabador, la app y tu cuenta", monto: cantidad * p.instalacionCableada * CONFIGURACION, bonificado: true },
@@ -149,6 +154,7 @@ export function Cotizador() {
   const [tipo, setTipo] = useState<Tipo | null>(null);
   const [ubicacion, setUbicacion] = useState<string | null>(null);
   const [cantidad, setCantidad] = useState<number | null>(null);
+  const [cantidadMas, setCantidadMas] = useState("");
   const [metros, setMetros] = useState<number | null>(null);
   const [nombre, setNombre] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
@@ -290,13 +296,31 @@ export function Cotizador() {
                 <div className="flex flex-col gap-4">
                   <div className="grid grid-cols-4 gap-3">
                     {CANTIDADES.map((n) => (
-                      <Opcion key={n} activo={cantidad === n} onClick={() => setCantidad(n)} className="justify-center py-5">
+                      <Opcion key={n} activo={cantidad === n} onClick={() => { setCantidad(n); setCantidadMas(""); }} className="justify-center py-5">
                         <span className="text-2xl font-black text-slate-900 dark:text-white">{n}</span>
                       </Opcion>
                     ))}
                   </div>
+                  <label className="flex max-w-[260px] flex-col gap-1.5">
+                    <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">¿Más de 8? Escribí cuántas</span>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={9}
+                      max={MAX_CAMARAS}
+                      value={cantidadMas}
+                      placeholder="Ej. 12"
+                      onChange={(event) => {
+                        const texto = event.target.value;
+                        const n = Math.floor(Number(texto));
+                        setCantidadMas(texto);
+                        setCantidad(n >= 9 && n <= MAX_CAMARAS ? n : null);
+                      }}
+                      className="h-12 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-4 text-slate-900 dark:text-white outline-none focus:border-[var(--color-primary)] focus:ring-1 focus:ring-[var(--color-primary)]"
+                    />
+                  </label>
                   <p className="text-sm text-slate-500 dark:text-slate-400">
-                    ¿Necesitás más de 8? Elegí 8 y en el mensaje contanos cuántas: lo armamos a medida.
+                    Hasta {MAX_CAMARAS} cámaras. Si son más, escribinos y lo armamos a medida.
                   </p>
                 </div>
               )}
