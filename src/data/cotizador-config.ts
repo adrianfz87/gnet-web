@@ -1,5 +1,4 @@
 // Precios y datos de Gnet para el cotizador de cámaras (gnet.com.ar/cotizar).
-// Lo usan la página y el servidor que manda el presupuesto por email (src/app/api/presupuesto).
 //
 // Precios de venta de Gnet: los mismos que Satell, +10% (actualizados el 30/11/2026), en pesos, IVA incluido.
 // En comercio, oficina o empresa se suma un 21% y encima otro 15% a todo (RECARGO_NEGOCIO).

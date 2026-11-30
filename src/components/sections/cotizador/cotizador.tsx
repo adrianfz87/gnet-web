@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -68,8 +68,8 @@ const DISTANCIAS_WIFI = [5, 10, 20, 30];
 
 const TIPO_TEXTO = COT.TIPO_TXT as Record<Tipo, string>;
 
-// Los montos se redondean siempre para arriba, a los $5.000: "$ 155.000". Las cuentas están en src/lib/cotizacion.js,
-// las mismas que usa el servidor que manda el presupuesto por email.
+// Los montos se redondean siempre para arriba, a los $5.000: "$ 155.000". Las cuentas están en src/lib/cotizacion.js
+// (el mismo archivo que usa satell.com.ar).
 const arriba = (n: number) => Math.ceil(n / COTIZADOR.REDONDEO) * COTIZADOR.REDONDEO;
 const pesos = (n: number) => "$ " + arriba(n).toLocaleString("es-AR");
 
@@ -116,12 +116,7 @@ export function Cotizador() {
   const [metros, setMetros] = useState<number | null>(null);
   const [nombre, setNombre] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
-  const [email, setEmail] = useState("");
   const [direccion, setDireccion] = useState("");
-  const [trampa, setTrampa] = useState(""); // campo oculto: si lo completan, es un bot
-  // Presupuesto por email: el servidor lo recalcula, arma el PDF y lo manda al cliente y a Gnet.
-  const [envio, setEnvio] = useState<{ estado: "" | "mandando" | "ok" | "error"; numero: string; fecha: string }>({ estado: "", numero: "", fecha: "" });
-  const envioClave = useRef("");
 
   const pasos = useMemo(() => {
     const lista = ["lugar", "tipo", "ubicacion", "cantidad"];
@@ -139,33 +134,13 @@ export function Cotizador() {
     (actual === "ubicacion" && ubicacion) ||
     (actual === "cantidad" && cantidad) ||
     (actual === "distancia" && metros) ||
-    (actual === "datos" && nombre.trim().length > 1 && whatsapp.replace(/\D/g, "").length >= 8 && COT.emailValido(email) && direccion.trim().length > 2);
+    (actual === "datos" && nombre.trim().length > 1 && whatsapp.replace(/\D/g, "").length >= 8 && direccion.trim().length > 2);
 
   const sel = tipo && cantidad ? { lugar, tipo, ubic: ubicacion, cant: cantidad, metros: tipo === "bateria" ? null : metros } : null;
   const calc = sel ? COT.calcular(sel, COTIZADOR) : { lineas: [], total: 0, totalHasta: 0 };
   const lineas = calc.lineas;
   const total = calc.total;
-  const cliente = () => ({ nombre: nombre.trim(), whatsapp: whatsapp.trim(), email: email.trim(), direccion: direccion.trim() });
-
-  async function mandarPorEmail() {
-    if (!sel) return;
-    const clave = JSON.stringify([sel, cliente()]);
-    if (envioClave.current === clave && envio.estado !== "error") return;
-    envioClave.current = clave;
-    setEnvio({ estado: "mandando", numero: "", fecha: "" });
-    try {
-      const r = await fetch("/api/presupuesto", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...sel, ...cliente(), web: trampa }),
-      });
-      const d = await r.json().catch(() => ({}));
-      if (envioClave.current !== clave) return;
-      setEnvio({ estado: r.ok && d.ok ? "ok" : "error", numero: d.numero || "", fecha: d.fecha || "" });
-    } catch {
-      if (envioClave.current === clave) setEnvio({ estado: "error", numero: "", fecha: "" });
-    }
-  }
+  const cliente = () => ({ nombre: nombre.trim(), whatsapp: whatsapp.trim(), direccion: direccion.trim() });
 
   const [pdfEstado, setPdfEstado] = useState<"" | "armando" | "error">("");
   async function descargarPDF() {
@@ -175,8 +150,8 @@ export function Cotizador() {
       const [{ jsPDF }, mod] = await Promise.all([import("jspdf"), import("@/lib/presupuesto-pdf.js")]);
       const presupuestoPDF = mod.default;
       const logo = await presupuestoPDF.logo(EMPRESA.logo).catch(() => null);
-      const fecha = envio.fecha ? new Date(envio.fecha) : new Date();
-      const numero = envio.numero || presupuestoPDF.numero(fecha);
+      const fecha = new Date();
+      const numero = presupuestoPDF.numero(fecha);
       const datos = presupuestoPDF.datos(COTIZADOR, calc, sel, cliente(), numero, fecha, logo, COT.detalle(sel));
       presupuestoPDF(jsPDF, datos).save(`Presupuesto ${EMPRESA.marca} ${numero}.pdf`);
       setPdfEstado("");
@@ -193,11 +168,9 @@ export function Cotizador() {
       tipo === "cableada" ? `• Cable: ~${metros} m por cámara` : null,
       tipo === "wifi" ? `• Cable de energía: ~${metros} m por cámara` : null,
       "• Incluye los arreglos eléctricos necesarios para que funcione todo",
-      envio.numero ? `• Presupuesto N° ${envio.numero}` : null,
       `• Presupuesto estimado: ${pesos(total)} a ${pesos(calc.totalHasta)}`,
       `• Nombre: ${nombre.trim()}`,
       `• WhatsApp: ${whatsapp.trim()}`,
-      `• Email: ${email.trim()}`,
       `• Dirección: ${direccion.trim()}`,
       "• Configuración de equipos, app y cuenta: bonificada",
       "Quiero coordinar la visita para confirmar el precio.",
@@ -354,7 +327,6 @@ export function Cotizador() {
                   {[
                     { label: "Nombre", value: nombre, set: setNombre, placeholder: "Tu nombre", type: "text" },
                     { label: "WhatsApp", value: whatsapp, set: setWhatsapp, placeholder: "Ej. 294 4123456", type: "tel" },
-                    { label: "Email", value: email, set: setEmail, placeholder: "Ej. nombre@gmail.com", type: "email" },
                     { label: "Dirección", value: direccion, set: setDireccion, placeholder: "Ej. Moreno 450, Bariloche", type: "text" },
                   ].map((campo) => (
                     <label key={campo.label} className="flex flex-col gap-1.5">
@@ -368,15 +340,6 @@ export function Cotizador() {
                       />
                     </label>
                   ))}
-                  <p className="text-sm text-slate-500 dark:text-slate-400">Te mandamos el presupuesto en PDF a tu email.</p>
-                  <input
-                    value={trampa}
-                    onChange={(event) => setTrampa(event.target.value)}
-                    tabIndex={-1}
-                    autoComplete="off"
-                    aria-hidden="true"
-                    className="absolute -left-[9999px] h-px w-px opacity-0"
-                  />
                 </div>
               )}
 
@@ -408,18 +371,6 @@ export function Cotizador() {
                       </div>
                     ))}
                   </div>
-
-                  {envio.estado && (
-                    <p role="status" className="rounded-lg bg-slate-50 dark:bg-slate-950 px-4 py-3 text-sm text-slate-700 dark:text-slate-300 leading-relaxed [overflow-wrap:anywhere]">
-                      {envio.estado === "mandando" && <>Mandando el presupuesto a {email.trim()}.</>}
-                      {envio.estado === "ok" && (
-                        <>
-                          Te mandamos el presupuesto a <b>{email.trim()}</b>. Si no lo ves, revisá en correo no deseado.
-                        </>
-                      )}
-                      {envio.estado === "error" && <>No pudimos mandarlo por email. Descargalo acá abajo o escribinos por WhatsApp.</>}
-                    </p>
-                  )}
 
                   <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
                     Incluye los arreglos eléctricos necesarios para que todo funcione: armado de fichas, tomas y
@@ -471,10 +422,7 @@ export function Cotizador() {
               <button
                 type="button"
                 disabled={!listo}
-                onClick={() => {
-                  if (actual === "datos") mandarPorEmail();
-                  setPaso(paso + 1);
-                }}
+                onClick={() => setPaso(paso + 1)}
                 className="flex h-12 items-center gap-2 rounded-lg bg-[var(--color-primary)] px-6 text-white font-bold shadow-lg transition-colors hover:bg-blue-600 disabled:opacity-40 disabled:shadow-none disabled:cursor-not-allowed cursor-pointer"
               >
                 {actual === "datos" ? "Ver mi presupuesto" : "Siguiente"} <ArrowRight className="h-4 w-4" />
