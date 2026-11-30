@@ -15,6 +15,10 @@ export const PRECIOS = {
   camaraCableada: 150000, // Hikvision HD
   dvr4: 400000, // grabador 4 canales
   dvr8: 600000, // grabador 8 canales
+  // 16 y 32 canales: misma proporción que en el mercado (Hikvision DS-7208/7216HGHI-M1 y DS-7232HGHI-M2,
+  // 30/11/2026): el de 16 vale 1,69 veces el de 8 y el de 32, 4,42 veces. No hay de 12 en esa línea.
+  dvr16: 1015000, // grabador 16 canales (de 9 a 16 cámaras)
+  dvr32: 2655000, // grabador 32 canales (de 17 a 32 cámaras), lleva 2 discos
   ssd512: 280800, // disco SSD 512 GB (va con el de 4 canales)
   ssd1tb: 390000, // disco SSD 1 TB (va con el de 8 canales)
   cableMetro: 6240, // cable de datos, cableadas

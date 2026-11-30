@@ -59,7 +59,7 @@ const UBICACIONES = [
 ];
 
 const CANTIDADES = [1, 2, 3, 4, 5, 6, 7, 8];
-// Más de 8 se escribe a mano. Las cableadas llevan un grabador de 8 canales cada 8 cámaras.
+// Más de 8 se escribe a mano. Las cableadas llevan un grabador de 16 canales (hasta 16) o de 32.
 const MAX_CAMARAS = 32;
 const DISTANCIAS = [10, 20, 30, 50];
 const DISTANCIAS_WIFI = [5, 10, 20, 30];
@@ -101,14 +101,15 @@ function calcularBase(tipo: Tipo, cantidad: number, metros: number): Linea[] {
       { concepto: "Configuración de las cámaras, la app y tu cuenta", monto: cantidad * p.instalacionWifi * CONFIGURACION, bonificado: true },
     ];
   }
-  const grabadores = cantidad <= 8 ? 1 : Math.ceil(cantidad / 8);
-  const grabador = cantidad <= 4 ? p.dvr4 : p.dvr8;
-  const disco = cantidad <= 4 ? p.ssd512 : p.ssd1tb;
+  // Un solo grabador del tamaño justo: 4, 8, 16 o 32 canales. El de 32 lleva dos discos.
+  const canales = cantidad <= 4 ? 4 : cantidad <= 8 ? 8 : cantidad <= 16 ? 16 : 32;
+  const grabador = { 4: p.dvr4, 8: p.dvr8, 16: p.dvr16, 32: p.dvr32 }[canales];
+  const discos = canales === 32 ? 2 : 1;
+  const disco = (canales === 4 ? p.ssd512 : p.ssd1tb) * discos;
+  const discoTexto = canales === 4 ? "disco SSD de 512 GB" : discos === 2 ? "2 discos SSD de 1 TB" : "disco SSD de 1 TB";
   return [
     { concepto: `${cantidad} cámara${cantidad > 1 ? "s" : ""} HD`, monto: cantidad * p.camaraCableada },
-    grabadores === 1
-      ? { concepto: `Grabador de ${cantidad <= 4 ? 4 : 8} canales con disco SSD de ${cantidad <= 4 ? "512 GB" : "1 TB"}`, monto: grabador + disco }
-      : { concepto: `${grabadores} grabadores de 8 canales con disco SSD de 1 TB cada uno`, monto: grabadores * (grabador + disco) },
+    { concepto: `Grabador de ${canales} canales con ${discoTexto}`, monto: grabador + disco },
     { concepto: `Cable y materiales (~${metros} m por cámara)`, monto: cantidad * (metros * p.cableMetro + p.materialesPorCamara) },
     { concepto: "Instalación", monto: cantidad * p.instalacionCableada },
     { concepto: "Configuración del grabador, la app y tu cuenta", monto: cantidad * p.instalacionCableada * CONFIGURACION, bonificado: true },
