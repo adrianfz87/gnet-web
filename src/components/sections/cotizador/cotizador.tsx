@@ -22,12 +22,27 @@ import { cn } from "@/lib/utils";
 
 const WHATSAPP_PHONE = "5492944824423";
 
+// Datos que van en el presupuesto en PDF.
+const EMPRESA = {
+  marca: "Gnet",
+  razon: "GRUPO VZQ S.A.S",
+  cuit: "30-71792557-9",
+  iva: "IVA Responsable Inscripto",
+  direccion: "Moreno 237, Piso 3, Dpto. F, San Carlos de Bariloche, Río Negro",
+  whatsapp: "+54 9 294 482-4423",
+  web: "gnet.com.ar",
+  color: [21, 101, 192],
+  logo: "/Gnet-black.png",
+};
+const VIGENCIA_DIAS = 10;
+const ADELANTO = 0.6;
+
 type Tipo = "bateria" | "wifi" | "cableada";
 
 const LUGARES = [
   { key: "Casa", icon: Home },
   { key: "Comercio", icon: Store },
-  { key: "Oficina", icon: Building2 },
+  { key: "Oficina o empresa", icon: Building2 },
   { key: "Campo o cabaña", icon: Trees },
 ];
 
@@ -80,7 +95,7 @@ type Linea = { concepto: string; monto: number; bonificado?: boolean };
 
 // Comercio u oficina: +21% sobre todo, repartido en cada línea.
 function calcular(tipo: Tipo, cantidad: number, metros: number, lugar: string | null): Linea[] {
-  const factor = lugar === "Comercio" || lugar === "Oficina" ? RECARGO_NEGOCIO : 1;
+  const factor = lugar === "Comercio" || lugar === "Oficina o empresa" ? RECARGO_NEGOCIO : 1;
   return calcularBase(tipo, cantidad, metros).map((linea) => ({ ...linea, monto: linea.monto * factor }));
 }
 
@@ -181,6 +196,40 @@ export function Cotizador() {
 
   const lineas = tipo && cantidad ? calcular(tipo, cantidad, metros || (tipo === "wifi" ? 10 : 20), lugar) : [];
   const total = lineas.reduce((n, l) => n + (l.bonificado ? 0 : arriba(l.monto)), 0);
+
+  const [pdfEstado, setPdfEstado] = useState<"" | "armando" | "error">("");
+  async function descargarPDF() {
+    if (!tipo || !cantidad) return;
+    setPdfEstado("armando");
+    try {
+      const [{ jsPDF }, mod] = await Promise.all([import("jspdf"), import("@/lib/presupuesto-pdf.js")]);
+      const presupuestoPDF = mod.default;
+      const logo = await presupuestoPDF.logo(EMPRESA.logo).catch(() => null);
+      const fecha = new Date();
+      const m = metros || (tipo === "wifi" ? 10 : 20);
+      const datos = {
+        empresa: { ...EMPRESA, logo },
+        numero: presupuestoPDF.numero(fecha),
+        fecha,
+        vigenciaDias: VIGENCIA_DIAS,
+        cliente: { nombre: nombre.trim(), whatsapp: whatsapp.trim(), barrio: barrio.trim() },
+        lugar,
+        detalle:
+          `${cantidad} cámara${cantidad > 1 ? "s" : ""} ${TIPO_TEXTO[tipo]}, ${ubicacion?.toLowerCase()}, con instalación.` +
+          (tipo === "cableada" ? ` Cable estimado: ~${m} m por cámara.` : tipo === "wifi" ? ` Cable de energía estimado: ~${m} m por cámara.` : ""),
+        lineas: lineas.map((l) => ({ concepto: l.concepto, monto: arriba(l.monto), bonificado: !!l.bonificado })),
+        total,
+        totalHasta: arriba(total * RANGO),
+        adelanto: ADELANTO,
+        notas: presupuestoPDF.notas(VIGENCIA_DIAS, presupuestoPDF.vence(fecha, VIGENCIA_DIAS), tipo),
+        origen: "Hecho en gnet.com.ar/cotizar",
+      };
+      presupuestoPDF(jsPDF, datos).save(`Presupuesto Gnet ${datos.numero}.pdf`);
+      setPdfEstado("");
+    } catch {
+      setPdfEstado("error");
+    }
+  }
 
   function enviar() {
     const resumen = [
@@ -411,6 +460,17 @@ export function Cotizador() {
                   >
                     Coordinar la visita por WhatsApp
                   </button>
+                  <button
+                    type="button"
+                    onClick={descargarPDF}
+                    disabled={pdfEstado === "armando"}
+                    className="mx-auto min-h-11 px-2 text-base font-semibold text-[var(--color-primary)] underline underline-offset-4 disabled:text-slate-400 cursor-pointer"
+                  >
+                    {pdfEstado === "armando" ? "Armando el PDF" : "Descargar el presupuesto en PDF"}
+                  </button>
+                  {pdfEstado === "error" && (
+                    <p className="text-center text-sm text-red-600">No se pudo armar el PDF. Revisá tu conexión y probá de nuevo.</p>
+                  )}
                 </div>
               )}
             </motion.div>
