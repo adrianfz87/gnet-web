@@ -17,7 +17,7 @@
   var fechaTxt = function (d) { return dosDig(d.getDate()) + "/" + dosDig(d.getMonth() + 1) + "/" + d.getFullYear(); };
 
   function presupuestoPDF(jsPDF, d) {
-    var doc = new jsPDF({ unit: "mm", format: "a4" });
+    var doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
     var W = 210, M = 18, X2 = W - M, y = 18;
     var c = d.empresa.color || [20, 20, 20];
     var tinta = [22, 30, 34], gris = [95, 105, 110], linea = [222, 226, 228];
@@ -179,7 +179,16 @@
         var fr = new FileReader();
         fr.onload = function () {
           var img = new Image();
-          img.onload = function () { ok({ data: fr.result, w: img.naturalWidth, h: img.naturalHeight }); };
+          img.onload = function () {
+            // El logo se achica a 600 px de ancho: se ve nítido impreso y el PDF queda liviano para WhatsApp.
+            var w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, 600 / w);
+            try {
+              var cv = document.createElement("canvas");
+              cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+              cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+              ok({ data: cv.toDataURL("image/png"), w: cv.width, h: cv.height });
+            } catch (e) { ok({ data: fr.result, w: w, h: h }); }
+          };
           img.onerror = mal;
           img.src = fr.result;
         };

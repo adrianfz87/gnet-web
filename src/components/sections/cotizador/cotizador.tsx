@@ -93,7 +93,7 @@ const pesos = (n: number) => "$ " + arriba(n).toLocaleString("es-AR");
 // "bonificado": se muestra tachado y no suma al total (regalo de Gnet).
 type Linea = { concepto: string; monto: number; bonificado?: boolean };
 
-// Comercio u oficina: +21% sobre todo, repartido en cada línea.
+// Comercio, oficina o empresa: recargo (RECARGO_NEGOCIO) sobre todo, repartido en cada línea.
 function calcular(tipo: Tipo, cantidad: number, metros: number, lugar: string | null): Linea[] {
   const factor = lugar === "Comercio" || lugar === "Oficina o empresa" ? RECARGO_NEGOCIO : 1;
   return calcularBase(tipo, cantidad, metros).map((linea) => ({ ...linea, monto: linea.monto * factor }));
