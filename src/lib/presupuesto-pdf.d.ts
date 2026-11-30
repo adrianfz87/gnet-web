@@ -8,6 +8,8 @@ interface PresupuestoPDF {
   vence(fecha: Date, dias: number): Date;
   fechaTxt(d: Date): string;
   logo(url: string): Promise<Logo>;
+  datos(cfg: any, calc: any, sel: any, cliente: any, numero: string, fecha: Date, logo: Logo | null, detalle: string): any;
+  pesos(n: number): string;
 }
 declare const presupuestoPDF: PresupuestoPDF;
 export default presupuestoPDF;

@@ -4,7 +4,7 @@
  * datos = {
  *   empresa: { marca, razon, cuit, iva, direccion, whatsapp, web, color: [r, g, b], logo: { data, w, h } },
  *   numero, fecha (Date), vigenciaDias,
- *   cliente: { nombre, whatsapp, barrio }, lugar, detalle,
+ *   cliente: { nombre, whatsapp, email, direccion }, lugar, detalle,
  *   lineas: [{ concepto, monto, bonificado }], total, totalHasta, adelanto (0.6), notas: [texto], origen
  * }
  * Los montos llegan ya redondeados. Helvetica de jsPDF cubre los acentos y la ñ.
@@ -77,7 +77,8 @@
     doc.setFont("helvetica", "bold"); texto(d.cliente.nombre, M, yc); yc += 5.2;
     doc.setFont("helvetica", "normal"); doc.setFontSize(10);
     texto("WhatsApp " + d.cliente.whatsapp, M, yc); yc += 5;
-    if (d.cliente.barrio) { texto("Barrio " + d.cliente.barrio, M, yc); yc += 5; }
+    if (d.cliente.email) { texto(d.cliente.email, M, yc); yc += 5; }
+    if (d.cliente.direccion) { yc = parrafo(d.cliente.direccion, M, yc, 88, 5); }
     var yq = parrafo(d.detalle, 112, y, X2 - 112, 5);
     if (d.lugar) { color(gris); texto("Lugar: " + d.lugar, 112, yq); yq += 5; }
     y = Math.max(yc, yq) + 6;
@@ -169,6 +170,19 @@
       "La configuración " + (tipo === "cableada" ? "del grabador" : "de las cámaras") + ", la app y tu cuenta va bonificada."
     ];
   };
+  // Arma los datos del PDF a partir de la configuración de la web y la cotización (página y servidor).
+  presupuestoPDF.datos = function (cfg, calc, sel, cliente, numero, fecha, logo, detalleTxt) {
+    var E = cfg.EMPRESA;
+    return {
+      empresa: { marca: E.marca, razon: E.razon, cuit: E.cuit, iva: E.iva, direccion: E.direccion, whatsapp: E.whatsapp, web: E.web, color: E.color, logo: logo },
+      numero: numero, fecha: fecha, vigenciaDias: cfg.VIGENCIA_DIAS,
+      cliente: cliente, lugar: sel.lugar, detalle: detalleTxt,
+      lineas: calc.lineas, total: calc.total, totalHasta: calc.totalHasta, adelanto: cfg.ADELANTO,
+      notas: presupuestoPDF.notas(cfg.VIGENCIA_DIAS, presupuestoPDF.vence(fecha, cfg.VIGENCIA_DIAS), sel.tipo),
+      origen: E.origen
+    };
+  };
+  presupuestoPDF.pesos = pesos;
   presupuestoPDF.vence = function (fecha, dias) { var v = new Date(fecha.getTime()); v.setDate(v.getDate() + dias); return v; };
   presupuestoPDF.fechaTxt = fechaTxt;
 
